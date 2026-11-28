@@ -11,11 +11,13 @@
     --desk: #c9b79c; --desk-dark: #b29f83;
     --paper: #fbf7ec; --paper-edge: #efe7d3;
     --rule: #cfdbe6; --margin: #e5a3a0;
-    --ink: #2b2a33; --pencil: #5d5a62; --faint: #8f8a84;
-    --red: #c8423a; --green: #2f7d4f; --gold: #c58a12; --blue: #2f5fa8;
+    --ink: #2b2a33; --pencil: #5d5a62; --faint: #6f6a64; --ghost: #b9b3aa;
+    --red: #c8423a; --green: #2f7d4f; --gold: #9a6a06; --blue: #2f5fa8;
+    --green-wash: rgba(47, 125, 79, .10);
     --highlight: rgba(255, 223, 87, .55);
     --tape: rgba(236, 224, 180, .78);
     --line: 2rem;
+    --left: 1.25;   /* the gift page is a little wider than the wishlist page (keep in step with .notebook columns) */
     --gutter: clamp(10px, 1.4vw, 28px);
     --hand: "Caveat", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
     --print: "Patrick Hand", "Segoe Print", "Comic Sans MS", cursive;
@@ -31,10 +33,12 @@
     color: var(--ink); font-family: var(--print); font-size: 1.25rem;
     padding: var(--gutter); overflow: hidden;
   }
+  button { font: inherit; }
+  :focus-visible { outline: 2px dashed var(--blue); outline-offset: 3px; }
 
   /* ---------- the notebook spread ---------- */
   .notebook {
-    position: relative; display: grid; grid-template-columns: 1fr 1fr;
+    position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     width: 100%; height: 100%; min-height: 520px;
     filter: drop-shadow(0 18px 30px rgba(60, 40, 20, .35));
   }
@@ -51,7 +55,7 @@
   .page.left { border-radius: 14px 4px 4px 14px; box-shadow: inset -24px 0 30px -24px rgba(0,0,0,.25); padding-right: 2.5rem; }
   .page.right { border-radius: 4px 14px 14px 4px; box-shadow: inset 24px 0 30px -24px rgba(0,0,0,.25); }
   .rings {
-    position: absolute; left: 50%; top: 28px; bottom: 28px; width: 34px; translate: -50% 0; z-index: 3; pointer-events: none;
+    position: absolute; left: calc(100% * var(--left) / (var(--left) + 1)); top: 28px; bottom: 28px; width: 34px; translate: -50% 0; z-index: 3; pointer-events: none;
     background: radial-gradient(circle at 50% 50%, transparent 5px, #8d8a86 5px 7px, transparent 7.5px) 0 0 / 34px 38px repeat-y;
   }
   .rings::before {
@@ -64,17 +68,22 @@
 
   .page-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; height: var(--line); margin-bottom: var(--line); white-space: nowrap; }
   .page-head h1, .page-head h2 { font-family: var(--hand); font-weight: 700; font-size: 2.4rem; margin: 0; line-height: 1; }
-  .page-head .date { font-family: var(--hand); font-size: 1.5rem; color: var(--pencil); overflow: hidden; text-overflow: ellipsis; }
+  .page-head .meta { font-family: var(--hand); font-size: 1.5rem; color: var(--pencil); overflow: hidden; text-overflow: ellipsis; }
   .scribble-underline { position: relative; display: inline-block; }
   .scribble-underline svg { position: absolute; left: -4px; right: -4px; bottom: -10px; width: calc(100% + 8px); height: 14px; }
 
+  /* progress as pencil tally marks, next to the title */
+  .tally { display: flex; align-items: center; gap: .7rem; font-family: var(--hand); font-size: 1.5rem; color: var(--pencil); min-width: 0; }
+  .tally svg { height: 1.6rem; overflow: visible; flex: none; }
+  .tally .left { overflow: hidden; text-overflow: ellipsis; }
+
   /* ---------- left page: the gift idea ---------- */
-  #idea { position: relative; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; container-type: inline-size; }
-  .idea-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; min-height: 0; }
-  .photo-cell { min-height: 0; container-type: size; }
+  #idea { position: relative; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; }
+  .idea-body { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.8rem; min-height: 0; }
+  .photo-cell { min-height: 0; container-type: size; display: flex; flex-direction: column; align-items: flex-start; }
   .sketch {
-    position: relative; margin: .5rem auto 0 0; width: min(100cqw, calc(100cqh - 1.5rem)); aspect-ratio: 1 / 1;
-    rotate: -1.4deg; background: #fff; padding: .7rem; box-shadow: 0 2px 6px rgba(60, 40, 20, .12);
+    position: relative; margin: .4rem 0 0 .2rem; width: min(100cqw - .6rem, 100cqh - var(--line) - 1.6rem); aspect-ratio: 1 / 1; flex: none;
+    rotate: -1.4deg; background: #fff; padding: .8rem; box-shadow: 0 2px 6px rgba(60, 40, 20, .12);
   }
   .sketch .frame { position: absolute; inset: 0; pointer-events: none; }
   .sketch .photo { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -82,44 +91,69 @@
   .tape { position: absolute; width: 5.5rem; height: 1.6rem; background: var(--tape); box-shadow: 0 1px 2px rgba(0,0,0,.08); z-index: 2; }
   .tape.a { top: -.7rem; left: -1.3rem; rotate: -32deg; }
   .tape.b { bottom: -.6rem; right: -.4rem; rotate: -28deg; }
+  .own-link {
+    margin-top: .8rem; font-family: var(--hand); font-size: 1.45rem; color: var(--blue); background: none; border: 0; padding: 0 .2rem; cursor: pointer;
+    line-height: var(--line); border-bottom: 1.5px dashed transparent;
+  }
+  .own-link:hover { border-color: var(--blue); }
+  .own-link kbd { font-size: .95rem; }
 
+  /* the notes sit on the ruled lines: every block is a whole number of lines tall */
   .notes { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-right: .3rem; }
   .tier-tab {
-    align-self: flex-start; font-family: var(--hand); font-size: 1.4rem; font-weight: 700; padding: 0 .75rem; height: 1.9rem; line-height: 1.9rem;
-    rotate: 2deg; background: #fff2a8; box-shadow: 1px 2px 0 rgba(0,0,0,.08); margin-top: .5rem;
+    align-self: flex-start; font-family: var(--hand); font-size: 1.4rem; font-weight: 700; padding: 0 .75rem;
+    height: calc(var(--line) * .9); line-height: calc(var(--line) * .9); margin: calc(var(--line) * .05) 0;
+    rotate: 2deg; background: #fff2a8; box-shadow: 1px 2px 0 rgba(0,0,0,.08); flex: none;
   }
   .tier-tab.big { background: #e9d6ff; } .tier-tab.medium { background: #cfe6ff; } .tier-tab.small { background: #d8f2c8; }
   .gift-title {
-    font-family: var(--hand); font-weight: 700; font-size: 2.5rem; line-height: 1.05; margin: 1rem 0 .4rem; overflow-wrap: anywhere;
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; flex: none;
+    font-family: var(--hand); font-weight: 700; font-size: 2.3rem; line-height: var(--line); margin: var(--line) 0 0; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; flex: none; padding-top: .15rem;
   }
-  .shop { color: var(--pencil); font-size: 1.25rem; line-height: 1.4; }
-  .price { position: relative; display: inline-block; font-family: var(--hand); font-weight: 700; font-size: 2.4rem; padding: .2rem 1rem; margin: .6rem 0 .3rem .4rem; align-self: flex-start; }
-  .price svg { position: absolute; inset: -6px -10px; width: calc(100% + 20px); height: calc(100% + 12px); overflow: visible; }
+  .shop { color: var(--pencil); font-size: 1.25rem; line-height: var(--line); flex: none; }
+  .price {
+    position: relative; display: inline-block; font-family: var(--hand); font-weight: 700; font-size: 2.3rem;
+    height: calc(var(--line) * 2); line-height: calc(var(--line) * 2); padding: 0 .9rem; margin-left: .3rem; align-self: flex-start; flex: none;
+  }
+  .price svg { position: absolute; left: -8px; right: -8px; top: 8%; height: 84%; width: calc(100% + 16px); overflow: visible; }
   .why {
-    position: relative; font-family: var(--hand); font-size: 1.55rem; color: var(--blue); line-height: 1.15; margin-top: .8rem; flex: none;
+    position: relative; font-family: var(--hand); font-size: 1.65rem; color: var(--blue); line-height: var(--line); flex: none;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden;
   }
   .why b { font-weight: 700; }
   .why .arrow { display: inline-block; width: 2.2rem; height: 1.5rem; vertical-align: -.2rem; margin-right: .3rem; overflow: visible; }
-  .shop-link { font-family: var(--hand); font-size: 1.5rem; color: var(--ink); margin-top: .9rem; text-decoration: none; border-bottom: 2px dashed var(--faint); align-self: flex-start; }
+  .shop-link {
+    font-family: var(--hand); font-size: 1.55rem; color: var(--ink); margin-top: var(--line); line-height: calc(var(--line) - 2px);
+    text-decoration: none; border-bottom: 2px dashed var(--faint); align-self: flex-start; flex: none;
+  }
   .shop-link:hover { color: var(--blue); border-color: var(--blue); }
-  .found-via { font-size: 1rem; color: var(--faint); margin-top: .4rem; }
+  .found-via { font-size: 1.1rem; color: var(--faint); line-height: var(--line); flex: none; }
   .found-via a { color: var(--faint); }
 
-  /* four equal buttons: one row when the page is wide enough, otherwise a 2 x 2 block */
-  .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem 1rem; padding-top: 1.2rem; }
-  @container (min-width: 46rem) { .actions { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  /* one row that mirrors the arrow keys: left = no, down = later, right = on the list */
+  .actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 1rem; padding-top: calc(var(--line) * .5); }
   .btn {
-    position: relative; border: 0; background: transparent; cursor: pointer; font-family: var(--hand); font-weight: 700; font-size: 1.45rem;
-    padding: .35rem .6rem .45rem; color: var(--ink); transition: transform .12s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    position: relative; border: 0; background: transparent; cursor: pointer; font-family: var(--hand); font-weight: 700; font-size: 1.5rem;
+    height: calc(var(--line) * 1.5); padding: 0 .6rem; color: var(--ink); transition: transform .12s;
+    display: flex; align-items: center; justify-content: center; gap: .45rem; white-space: nowrap; min-width: 0;
   }
+  .btn .label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .btn svg.box { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .btn kbd { position: relative; font-size: 1rem; font-weight: 400; flex: none; }
   .btn:hover { transform: rotate(-2deg) scale(1.04); }
   .btn:active { transform: scale(.95); }
-  .btn.nope { color: var(--red); } .btn.later { color: var(--gold); } .btn.own { color: var(--blue); } .btn.like { color: var(--green); }
-  .keys { text-align: center; font-size: .95rem; color: var(--faint); margin-top: .5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  kbd { font-family: var(--print); border: 1px solid var(--faint); border-radius: 4px; padding: 0 5px; }
+  .btn.nope { color: var(--red); } .btn.later { color: var(--gold); }
+  .btn.like { color: var(--green); font-size: 1.7rem; }
+  kbd { font-family: var(--print); border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; line-height: 1.3; opacity: .8; }
+
+  .undo-row { display: flex; align-items: center; gap: 1rem; height: var(--line); margin-top: calc(var(--line) * .25); font-size: 1.15rem; color: var(--faint); white-space: nowrap; min-width: 0; }
+  .undo-row .what { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .undo-btn {
+    flex: none; font-family: var(--hand); font-size: 1.5rem; font-weight: 700; color: var(--ink); background: none; border: 0; padding: 0 .2rem; cursor: pointer;
+    border-bottom: 2px dashed var(--faint);
+  }
+  .undo-btn:hover { color: var(--blue); border-color: var(--blue); }
+  .undo-btn kbd { font-size: .95rem; font-weight: 400; }
 
   .cross { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
   .cross path { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: draw .35s ease-out forwards; }
@@ -134,6 +168,8 @@
   @keyframes turn { to { opacity: 0; transform: perspective(1200px) rotateY(-28deg) translateX(-30px); } }
   .turn-in { animation: turnin .35s ease-out; }
   @keyframes turnin { from { opacity: 0; transform: translateX(20px); } }
+  .turn-back { animation: turnback .35s ease-out; }
+  @keyframes turnback { from { opacity: 0; transform: translateX(-24px); } }
 
   /* question page */
   .question { padding-top: 1.5rem; overflow-y: auto; min-height: 0; }
@@ -146,37 +182,53 @@
   .opt.chosen svg { opacity: 1; }
   .opt.chosen svg path { stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw .4s forwards; }
 
-  /* ---------- right page: the wishlist ---------- */
-  #wishlist { min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-right: .3rem; }
-  .tier { margin-bottom: var(--line); }
-  .tier h3 {
-    font-family: var(--hand); font-size: 1.9rem; font-weight: 700; margin: 0; height: var(--line); line-height: var(--line);
-    display: flex; justify-content: space-between; gap: 1rem; white-space: nowrap;
-  }
-  .tier h3 .count { font-size: 1.5rem; color: var(--pencil); font-weight: 500; }
-  .tier h3 .range { font-size: 1.25rem; color: var(--faint); font-weight: 500; margin-left: .6rem; }
-  .tier ul { list-style: none; margin: 0; padding: 0; }
-  .tier li {
-    display: flex; align-items: center; gap: .6rem; height: var(--line); line-height: var(--line); white-space: nowrap;
-    font-size: 1.3rem;
-  }
-  .tier li .box { flex: none; width: 1.1rem; height: 1.1rem; }
-  .tier li .name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .tier li .name a { color: inherit; text-decoration: none; }
-  .tier li .name a:hover { text-decoration: underline wavy var(--faint); }
-  .tier li .p { margin-left: auto; color: var(--pencil); font-family: var(--hand); font-size: 1.5rem; flex: none; }
-  .tier li .star { color: var(--gold); flex: none; font-size: 1.1rem; }
-  .tier li.empty { color: var(--faint); font-family: var(--hand); font-size: 1.4rem; }
-  .tier li.fresh .name { background: linear-gradient(100deg, transparent 0%, var(--highlight) 2%, var(--highlight) 96%, transparent 100%) no-repeat 0 60% / 0% 70%; animation: hl .7s .1s ease-out forwards; }
+  /* ---------- right page: the wishlist, paged ---------- */
+  #wishlist { min-height: 0; overflow: hidden; }
+  #wishlist.flip-next { animation: flipnext .3s ease-out; }
+  #wishlist.flip-prev { animation: flipprev .3s ease-out; }
+  @keyframes flipnext { from { opacity: 0; transform: translateX(26px); } }
+  @keyframes flipprev { from { opacity: 0; transform: translateX(-26px); } }
+  .wl { list-style: none; margin: 0; padding: 0; }
+  .wl li { display: flex; align-items: center; gap: .6rem; height: var(--line); line-height: var(--line); white-space: nowrap; font-size: 1.3rem; min-width: 0; }
+  .wl li.tier-h { font-family: var(--hand); font-size: 1.9rem; font-weight: 700; justify-content: space-between; gap: 1rem; }
+  .wl li.tier-h .range { font-size: 1.25rem; color: var(--faint); font-weight: 500; margin-left: .6rem; }
+  .wl li.tier-h .count { font-size: 1.5rem; color: var(--pencil); font-weight: 500; margin-right: 2.3rem; }
+  .wl li.tier-h .cont { font-size: 1.25rem; color: var(--faint); font-weight: 500; }
+  .wl li.gap { height: var(--line); }
+  .wl li .box { flex: none; width: 1.1rem; height: 1.1rem; }
+  .wl li .name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .wl li .name a { color: inherit; text-decoration: none; }
+  .wl li .name a:hover { text-decoration: underline wavy var(--faint); }
+  .wl li .p { margin-left: auto; color: var(--pencil); font-family: var(--hand); font-size: 1.5rem; flex: none; }
+  .wl li .star { color: var(--gold); flex: none; font-size: 1.1rem; }
+  .wl li.empty { font-family: var(--hand); font-size: 1.5rem; color: var(--faint); }
+  .wl li.empty .box { opacity: .6; }
+  .wl li.fresh .name { background: linear-gradient(100deg, transparent 0%, var(--highlight) 2%, var(--highlight) 96%, transparent 100%) no-repeat 0 60% / 0% 70%; animation: hl .7s .45s ease-out forwards; }
   @keyframes hl { to { background-size: 100% 70%; } }
-  .tier li.more { color: var(--faint); font-size: 1.1rem; }
+  /* remove: a small eraser that shows up when you point at a gift */
+  .rm {
+    flex: none; width: 1.7rem; height: 1.7rem; border: 0; border-radius: 50%; background: none; color: var(--faint); cursor: pointer;
+    font-size: 1.05rem; line-height: 1; opacity: 0; transition: opacity .12s;
+  }
+  .wl li:hover .rm, .rm:focus-visible { opacity: 1; }
+  .rm:hover { color: var(--red); background: rgba(200, 66, 58, .1); }
+  @media (hover: none) { .rm { opacity: .7; } }
+  .wl li.erasing .name { text-decoration: line-through 2px var(--red); color: var(--faint); }
+  .wl li.erasing { animation: erase .45s .15s ease-in forwards; }
+  @keyframes erase { to { opacity: 0; transform: translateX(14px); } }
 
   .footer-note {
-    display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding-top: .5rem;
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem; height: var(--line); margin-top: calc(var(--line) * .25);
     font-family: var(--hand); font-size: 1.5rem; color: var(--pencil); white-space: nowrap;
   }
-  .progress { display: flex; align-items: center; gap: .6rem; }
-  .progress svg { width: 11rem; height: 1rem; overflow: visible; }
+  .pager { display: flex; align-items: center; gap: .9rem; }
+  .pager button {
+    font-family: var(--hand); font-size: 1.5rem; font-weight: 700; color: var(--ink); background: none; border: 0; padding: 0 .3rem; cursor: pointer;
+  }
+  .pager button:hover:not(:disabled) { color: var(--blue); }
+  .pager button:disabled { color: var(--ghost); cursor: default; }
+
+  .flying { position: fixed; z-index: 50; pointer-events: none; margin: 0; }
 
   /* done page */
   .done { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
@@ -185,6 +237,7 @@
   .taste-row { display: grid; grid-template-columns: 8rem 1fr 3rem; align-items: center; gap: .75rem; height: var(--line); font-size: 1.3rem; }
   .taste-row svg { width: 100%; height: 1.1rem; overflow: visible; }
   .taste-row .pct { font-family: var(--hand); font-size: 1.4rem; color: var(--pencil); }
+  .close-btn { position: relative; width: 16rem; color: var(--ink); }
 
   .hidden { display: none !important; }
 
@@ -196,12 +249,12 @@
     .page { padding: calc(var(--line) * 1.75) 1.2rem calc(var(--line) * .75) 4.2rem !important; }
     .page.left, .page.right { border-radius: 12px; min-height: 640px; }
     .page.right { margin-top: 12px; }
+    #wishlist { height: calc(var(--line) * 16); }
     .idea-body { grid-template-columns: 1fr; }
     .photo-cell { container-type: normal; }
     .sketch { width: min(100%, 360px); }
     .actions { grid-template-columns: 1fr; }
-    .keys { display: none; }
-    .progress svg { width: 6rem; }
+    .btn kbd, .own-link kbd, .undo-btn kbd { display: none; }
   }
 </style>
 </head>
@@ -219,7 +272,7 @@
   <section class="page left">
     <div class="page-head">
       <h1 class="scribble-underline" id="leftTitle">Gift ideas</h1>
-      <span class="date" id="today"></span>
+      <span class="tally" id="tally"></span>
     </div>
     <div id="idea"></div>
   </section>
@@ -227,19 +280,21 @@
   <section class="page right">
     <div class="page-head">
       <h2 class="scribble-underline">My wishlist</h2>
-      <span class="date" id="occasion"></span>
+      <span class="meta" id="meta"></span>
     </div>
-    <div id="wishlist"></div>
+    <div id="wishlist" aria-live="polite"></div>
     <div class="footer-note">
-      <span id="streak"></span>
-      <span class="progress" id="progress"></span>
+      <span id="total"></span>
+      <span class="pager" id="pager"></span>
     </div>
   </section>
 </div>
 
 <script>
 const $ = s => document.querySelector(s);
-let deck = [], index = 0, busy = false, summary = null, lastAdded = null;
+let deck = [], index = 0, busy = false, summary = null, lastAdded = null, finished = false;
+let wishPage = 0, wishPages = [[]];
+const undoStack = [];   // what "undo" can take back: swipes on today's cards and removals from the list
 
 /* ---------- little hand-drawn helpers (deterministic wobble per seed) ---------- */
 function rng(seed) { let s = 0; for (const ch of String(seed)) s = (s * 31 + ch.charCodeAt(0)) >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -262,16 +317,19 @@ function ellipse(w, h, seed) {
   }
   return d;
 }
-const svgBox = (w, h, seed, color, width = 2) =>
-  `<svg class="box" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${wobblyRect(w, h, seed)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" filter="url(#rough)"/></svg>`;
+const svgBox = (w, h, seed, color, width = 2, fill = 'none') =>
+  `<svg class="box" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${wobblyRect(w, h, seed)}" fill="${fill}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" filter="url(#rough)"/></svg>`;
 const underline = seed => { const r = rng(seed); return `<svg viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M2,${8 + r() * 3} C50,${2 + r() * 4} 120,${11 + r() * 3} 198,${4 + r() * 4}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linecap="round" opacity=".7"/></svg>`; };
+const checkBox = (seed, ticked) => `<svg class="box" viewBox="0 0 18 18"><path d="${wobblyRect(18, 18, seed, 1.2)}" fill="none" stroke="var(--pencil)" stroke-width="1.4"/>
+  ${ticked ? '<path d="M4 9 L8 13 L15 3" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-linecap="round"/>' : ''}</svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '#';
 const euro = n => '€' + (Number(n) % 1 ? Number(n).toFixed(2).replace('.', ',') : Number(n).toFixed(0));
+const post = (url, body) => fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).then(r => r.json());
 const TIER_NAMES = { big: 'Big wishes', medium: 'Medium gifts', small: 'Small gifts' };
-// The list itself can be as long as you like; the notebook page shows this many per tier.
-const SHOWN_PER_TIER = 6;
 const TIER_TAB = { big: 'a big wish', medium: 'medium gift', small: 'small gift' };
+const TIER_EMPTY = { big: 'your first big wish goes here', medium: 'a medium gift goes here', small: 'small gifts land here' };
+const DONE_WORDS = { like: 'on the list', later: 'maybe later', owned: 'already own it', dismiss: "don't like it", answer: 'answered', removed: 'removed from the list' };
 
 const giftDoodle = `
 <svg class="doodle" viewBox="0 0 200 200" fill="none" stroke="var(--pencil)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#rough)">
@@ -281,47 +339,51 @@ const giftDoodle = `
   <path d="M52 110 L70 128 M52 130 L84 160 M120 110 L150 140 M128 150 L146 168" opacity=".35"/>
 </svg>`;
 
-/* ---------- rendering ---------- */
-function renderIdea() {
+/* ---------- left page ---------- */
+function renderIdea(back = false) {
   const box = $('#idea');
   if (index >= deck.length) return finish();
+  finished = false;
   const c = deck[index];
-  $('#leftTitle').innerHTML = (c.type === 'question' ? 'Quick question' : `Gift idea ${giftNumber()}`) + underline('t' + index);
-  box.classList.remove('turn-out'); void box.offsetWidth; box.classList.add('turn-in');
+  $('#leftTitle').innerHTML = (c.type === 'question' ? 'Quick question' : 'Gift idea') + underline('t' + index);
+  box.classList.remove('turn-out', 'turn-in', 'turn-back'); void box.offsetWidth; box.classList.add(back ? 'turn-back' : 'turn-in');
+  renderTally();
   if (c.type === 'question') return renderQuestion(c, box);
   const img = c.image ? `<img class="photo" src="${esc(safeUrl(c.image))}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createRange().createContextualFragment(giftDoodle))">` : giftDoodle;
   const via = /^https?:/.test(c.source || '') ? `<div class="found-via">found via <a href="${esc(c.source)}" target="_blank" rel="noopener">${esc(hostOf(c.source))}</a></div>` : '';
   box.innerHTML = `
     <div class="idea-body">
-      <div class="photo-cell"><div class="sketch">
-        <span class="tape a"></span><span class="tape b"></span>
-        ${img}
-        <svg class="frame" viewBox="0 0 300 300" preserveAspectRatio="none"><path d="${wobblyRect(300, 300, c.id, 4)}" fill="none" stroke="var(--pencil)" stroke-width="1.6" filter="url(#rough)"/></svg>
-      </div></div>
+      <div class="photo-cell">
+        <div class="sketch">
+          <span class="tape a"></span><span class="tape b"></span>
+          ${img}
+          <svg class="frame" viewBox="0 0 300 300" preserveAspectRatio="none"><path d="${wobblyRect(300, 300, c.id, 4)}" fill="none" stroke="var(--pencil)" stroke-width="1.6" filter="url(#rough)"/></svg>
+        </div>
+        <button class="own-link" data-a="owned">&#10003; I already own this <kbd>&uarr;</kbd></button>
+      </div>
       <div class="notes">
         <span class="tier-tab ${c.tier}">${TIER_TAB[c.tier]}</span>
         <div class="gift-title" title="${esc(c.title)}">${esc(c.title)}</div>
         <div class="shop">from ${esc(c.shop)}</div>
-        <span class="price">${euro(c.price)}<svg viewBox="0 0 140 64" preserveAspectRatio="none"><path d="${ellipse(140, 64, c.id)}" fill="none" stroke="var(--red)" stroke-width="2.4" stroke-linecap="round" opacity=".8"/></svg></span>
+        <span class="price">${euro(c.price)}<svg viewBox="0 0 140 64" preserveAspectRatio="none"><path d="${ellipse(140, 64, c.id)}" fill="none" stroke="var(--pencil)" stroke-width="2" stroke-linecap="round" opacity=".75"/></svg></span>
         ${c.reason ? `<div class="why" title="${esc(c.reason)}"><svg class="arrow" viewBox="0 0 66 46"><path d="M4 30 C18 10 40 8 60 22 M60 22 L47 22 M60 22 L54 10" fill="none" stroke="var(--blue)" stroke-width="2.2" stroke-linecap="round"/></svg><b>why?</b> ${esc(c.reason)}</div>` : ''}
         <a class="shop-link" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">see it in the shop &rarr;</a>
         ${via}
       </div>
     </div>
     <div class="actions">
-      <button class="btn nope" data-a="dismiss">${svgBox(220, 52, 'n' + index, 'var(--red)')}&#10007; Don't like it</button>
-      <button class="btn later" data-a="later">${svgBox(220, 52, 'l' + index, 'var(--gold)')}~ Kinda, maybe later</button>
-      <button class="btn own" data-a="owned">${svgBox(220, 52, 'o' + index, 'var(--blue)')}&#10003; Already own it</button>
-      <button class="btn like" data-a="like">${svgBox(220, 52, 'k' + index, 'var(--green)')}&#9829; Put it on the list</button>
+      <button class="btn nope" data-a="dismiss">${svgBox(220, 52, 'n' + index, 'var(--red)')}<kbd>&larr;</kbd><span class="label">&#10007; Don't like it</span></button>
+      <button class="btn later" data-a="later">${svgBox(220, 52, 'l' + index, 'var(--gold)')}<kbd>&darr;</kbd><span class="label">Maybe later</span></button>
+      <button class="btn like" data-a="like">${svgBox(260, 52, 'k' + index, 'var(--green)', 3.2, 'var(--green-wash)')}<span class="label">&#9829; Put it on the list</span><kbd>&rarr;</kbd></button>
     </div>
-    <div class="keys"><kbd>&larr;</kbd> don't like it &nbsp; <kbd>&darr;</kbd> maybe later &nbsp; <kbd>&uarr;</kbd> already own it &nbsp; <kbd>&rarr;</kbd> on the list</div>`;
-  box.querySelectorAll('.btn').forEach(b => b.onclick = () => act(b.dataset.a));
-  renderProgress();
+    ${undoRow()}`;
+  box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a));
+  bindUndo(box);
 }
 
 function renderQuestion(c, box) {
   box.innerHTML = `<div class="question"><span class="kicker">bonus question, helps my next search &darr;</span>
-    <h3>${esc(c.question)}</h3><div class="options"></div></div>`;
+    <h3>${esc(c.question)}</h3><div class="options"></div></div><div></div>${undoRow()}`;
   const opts = box.querySelector('.options');
   c.options.forEach((o, i) => {
     const b = document.createElement('button');
@@ -330,70 +392,196 @@ function renderQuestion(c, box) {
     b.onclick = () => answer(o, b);
     opts.appendChild(b);
   });
-  renderProgress();
+  bindUndo(box);
 }
 
-function renderWishlist() {
-  if (!summary) return;
-  const w = $('#wishlist');
-  w.innerHTML = ['big', 'medium', 'small'].map(t => {
+function undoRow() {
+  const last = undoStack[undoStack.length - 1];
+  if (!last) return '<div class="undo-row"></div>';
+  return `<div class="undo-row"><button class="undo-btn">&#8630; oops, undo <kbd>Backspace</kbd></button>
+    <span class="what">${esc(last.title)}: ${DONE_WORDS[last.action]}</span></div>`;
+}
+function bindUndo(root) { const u = root.querySelector('.undo-btn'); if (u) u.onclick = undo; }
+function refreshUndo() {
+  const row = $('#idea .undo-row');
+  if (!row) return;
+  row.outerHTML = undoRow();
+  bindUndo($('#idea'));
+}
+
+/* progress: pencil tally marks, in fives */
+function renderTally() {
+  const gifts = deck.filter(c => c.type === 'gift').length;
+  const done = Math.min(deck.slice(0, index).filter(c => c.type === 'gift').length, gifts);
+  const groups = Math.ceil(gifts / 5), W = groups * 40;
+  let d = '', faint = '';
+  for (let i = 0; i < gifts; i++) {
+    const g = Math.floor(i / 5), j = i % 5, x = g * 40 + 4 + j * 7, r = rng('tally' + i);
+    const path = j < 4 ? `M${x + r() * 1.5},${3 + r() * 2} L${x + r() * 1.5},${23 - r() * 2} ` : `M${g * 40 + 1},${19 + r() * 2} L${g * 40 + 30},${5 + r() * 2} `;
+    if (i < done) d += path; else faint += path;
+  }
+  const left = gifts - done;
+  $('#tally').innerHTML = `<svg viewBox="0 0 ${W} 26" style="width:${W / 26 * 1.6}rem"><path d="${faint}" stroke="var(--ghost)" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+    <path d="${d}" stroke="var(--pencil)" stroke-width="2.6" stroke-linecap="round"/></svg><span class="left">${left ? `${left} to go` : 'all done'}</span>`;
+}
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+
+/* ---------- right page: the wishlist, split into notebook pages ---------- */
+function linesPerPage() {
+  const w = $('#wishlist'), line = parseFloat(getComputedStyle(document.documentElement).fontSize) * 2;
+  return Math.max(6, Math.floor(w.clientHeight / line) || 14);
+}
+function buildRows() {
+  const rows = [];
+  ['big', 'medium', 'small'].forEach((t, ti) => {
     const items = summary.items[t] || [];
     const [lo, hi] = summary.tier_ranges[t];
-    const shown = items.slice(0, SHOWN_PER_TIER);
-    const lis = shown.map((it, i) => `
-      <li class="${it.id === lastAdded ? 'fresh' : ''}">
-        <svg class="box" viewBox="0 0 18 18"><path d="${wobblyRect(18, 18, it.id, 1.2)}" fill="none" stroke="var(--pencil)" stroke-width="1.4"/>
-          <path d="M4 9 L8 13 L15 3" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-linecap="round"/></svg>
-        <span class="name"><a href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener">${esc(it.title)}</a></span>
-        ${it.status === 'loved' ? '<span class="star">&#9733;</span>' : ''}
-        <span class="p">${euro(it.price)}</span></li>`).join('');
-    // No fixed size per tier: one empty box invites the next gift, however long the list is.
-    const blank = Array.from({length: items.length > shown.length ? 0 : 1}, () =>
-      `<li class="empty"><svg class="box" viewBox="0 0 18 18"><path d="${wobblyRect(18, 18, t + Math.random(), 1.2)}" fill="none" stroke="var(--faint)" stroke-width="1.2"/></svg>&hellip;</li>`).join('');
-    const more = items.length > shown.length ? `<li class="more">+ ${items.length - shown.length} more in wishlist.md</li>` : '';
-    return `<div class="tier"><h3><span>${TIER_NAMES[t]}<span class="range">${euro(lo)}&ndash;${euro(hi)}</span></span><span class="count">${items.length}</span></h3><ul>${lis}${more}${blank}</ul></div>`;
-  }).join('');
-  $('#streak').textContent = summary.streak ? `🔥 ${summary.streak} ${summary.streak === 1 ? 'day' : 'days'} in a row` : 'day one, here we go!';
+    if (ti) rows.push({kind: 'gap'});
+    rows.push({kind: 'head', tier: t, html: `<span>${TIER_NAMES[t]}<span class="range">${euro(lo)}&ndash;${euro(hi)}</span></span><span class="count">${items.length || ''}</span>`});
+    if (!items.length) rows.push({kind: 'empty', tier: t});
+    items.forEach(it => rows.push({kind: 'item', tier: t, it}));
+  });
+  // cut the rows into pages; a tier that runs over gets its heading again, and a page never ends on a heading
+  const per = linesPerPage(), pages = [];
+  let page = [];
+  rows.forEach((row, i) => {
+    if (page.length === 0 && row.kind === 'gap') return;
+    const lastOnPage = page.length === per - 1;
+    if (page.length >= per || (lastOnPage && row.kind === 'head')) { pages.push(page); page = []; if (row.kind === 'gap') return; }
+    if (page.length === 0 && (row.kind === 'item' || row.kind === 'empty')) {
+      page.push({kind: 'head', tier: row.tier, html: `<span>${TIER_NAMES[row.tier]} <span class="cont">(continued)</span></span><span></span>`});
+    }
+    page.push(row);
+  });
+  if (page.length) pages.push(page);
+  return pages.length ? pages : [[]];
+}
+function rowHtml(row) {
+  if (row.kind === 'gap') return '<li class="gap"></li>';
+  if (row.kind === 'head') return `<li class="tier-h">${row.html}</li>`;
+  if (row.kind === 'empty') return `<li class="empty">${checkBox(row.tier + 'e', false)}${TIER_EMPTY[row.tier]}</li>`;
+  const it = row.it;
+  return `<li data-id="${esc(it.id)}" class="${it.id === lastAdded ? 'fresh' : ''}">${checkBox(it.id, true)}
+    <span class="name"><a href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener" title="${esc(it.title)} · ${esc(it.shop)}">${esc(it.title)}</a></span>
+    ${it.status === 'loved' ? '<span class="star" title="loved">&#9733;</span>' : ''}
+    <span class="p">${euro(it.price)}</span>
+    <button class="rm" title="Remove from my wishlist" aria-label="Remove ${esc(it.title)} from my wishlist">&#10005;</button></li>`;
+}
+function renderWishlist(flip = '') {
+  if (!summary) return;
+  wishPages = buildRows();
+  wishPage = Math.min(Math.max(0, wishPage), wishPages.length - 1);
+  const w = $('#wishlist');
+  w.innerHTML = `<ul class="wl">${wishPages[wishPage].map(rowHtml).join('')}</ul>`;
+  if (flip) { w.classList.remove('flip-next', 'flip-prev'); void w.offsetWidth; w.classList.add('flip-' + flip); }
+  w.querySelectorAll('li[data-id] .rm').forEach(b => b.onclick = () => removeGift(b.closest('li')));
+  const n = ['big', 'medium', 'small'].reduce((a, t) => a + (summary.items[t] || []).length, 0);
+  $('#total').textContent = n ? `${n} ${n === 1 ? 'gift' : 'gifts'} on my list` : 'nothing on the list yet';
+  const pager = $('#pager');
+  if (wishPages.length > 1) {
+    pager.innerHTML = `<button id="prevPage" ${wishPage ? '' : 'disabled'} aria-label="Previous wishlist page">&larr;</button>
+      page ${wishPage + 1} of ${wishPages.length}
+      <button id="nextPage" ${wishPage < wishPages.length - 1 ? '' : 'disabled'} aria-label="Next wishlist page">&rarr;</button>`;
+    $('#prevPage').onclick = () => turnWishPage(-1);
+    $('#nextPage').onclick = () => turnWishPage(1);
+  } else pager.innerHTML = '';
+  $('#meta').textContent = (summary.streak ? `🔥 ${summary.streak} ${summary.streak === 1 ? 'day' : 'days'} · ` : '') +
+    new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+function turnWishPage(step) {
+  const to = wishPage + step;
+  if (to < 0 || to >= wishPages.length) return;
+  wishPage = to; renderWishlist(step > 0 ? 'next' : 'prev');
+}
+const pageOf = id => wishPages.findIndex(p => p.some(r => r.it && r.it.id === id));
+
+async function removeGift(li) {
+  if (busy) return;
+  const id = li.dataset.id, title = li.querySelector('.name').textContent.trim();
+  li.classList.add('erasing');
+  const res = await post('/api/remove', {id});
+  if (res.error) { li.classList.remove('erasing'); return; }
+  undoStack.push({kind: 'remove', id, title, action: 'removed'});
+  setTimeout(() => { summary = res; if (lastAdded === id) lastAdded = null; renderWishlist(); refreshUndo(); }, 600);
 }
 
-function renderProgress() {
-  const gifts = deck.filter(c => c.type === 'gift').length || 1;
-  const done = Math.min(giftNumber() - 1, gifts), w = 180 * done / gifts;
-  $('#progress').innerHTML = `${done} of ${gifts} <svg viewBox="0 0 180 16"><path d="M2 8 L178 8" stroke="var(--rule)" stroke-width="6" stroke-linecap="round"/>
-    ${done ? `<path d="M2 8 Q${w / 2} 6 ${Math.max(w - 2, 3)} 9" fill="none" stroke="var(--pencil)" stroke-width="5" stroke-linecap="round"/>` : ''}</svg>`;
+/* a liked polaroid flies across the spread into its line on the list */
+function flyToList(fromEl, id) {
+  const i = pageOf(id);
+  if (i < 0) return;
+  if (i !== wishPage) { wishPage = i; renderWishlist(); }
+  const target = $(`#wishlist li[data-id="${CSS.escape(id)}"] .name`);
+  if (!fromEl || !target || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const a = fromEl.getBoundingClientRect(), b = target.getBoundingClientRect();
+  const ghost = fromEl.cloneNode(true);
+  ghost.classList.add('flying');
+  Object.assign(ghost.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+  document.body.appendChild(ghost);
+  const s = Math.max(.08, b.height * 1.6 / a.height);
+  ghost.animate([
+    { transform: 'translate(0, 0) scale(1) rotate(-1.4deg)', opacity: 1 },
+    { transform: `translate(${(b.left - a.left) * .55}px, ${(b.top - a.top) * .4 - 60}px) scale(.5) rotate(6deg)`, opacity: 1, offset: .5 },
+    { transform: `translate(${b.left - a.left - a.width * (1 - s) / 2}px, ${b.top - a.top - a.height * (1 - s) / 2 - b.height * .3}px) scale(${s}) rotate(0deg)`, opacity: 0 },
+  ], { duration: 650, easing: 'cubic-bezier(.4, .1, .3, 1)' }).onfinish = () => ghost.remove();
 }
-const giftNumber = () => index >= deck.length ? deck.filter(c => c.type === 'gift').length + 1 : deck.slice(0, index + 1).filter(c => c.type === 'gift').length;
-const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
 /* ---------- actions ---------- */
 async function act(action) {
   if (busy || index >= deck.length || deck[index].type === 'question') return;
   busy = true;
-  const card = deck[index], page = $('.page.left');
+  const card = deck[index], page = $('.page.left'), photo = $('#idea .sketch');
   if (action === 'dismiss') {
     page.insertAdjacentHTML('beforeend', `<svg class="cross" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M12 18 C40 46 62 66 88 86 M86 16 C60 40 38 62 14 88" fill="none" stroke="var(--red)" stroke-width="1.4" stroke-linecap="round" opacity=".75"/></svg>`);
   } else {
     page.insertAdjacentHTML('beforeend', `<div class="stamp-text" style="color:${{later: 'var(--gold)', owned: 'var(--blue)'}[action] || 'var(--green)'}">${{later: 'maybe later&hellip;', owned: 'got it already!'}[action] || 'on the list!'}</div>`);
   }
-  const res = await fetch('/api/swipe', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: card.id, action})}).then(r => r.json());
-  if (!res.error) { summary = res; if (action === 'like') lastAdded = card.id; renderWishlist(); }
+  const res = await post('/api/swipe', {id: card.id, action});
+  if (!res.error) {
+    summary = res;
+    undoStack.push({kind: 'swipe', id: card.id, index, title: card.title, action});
+    if (action === 'like') { lastAdded = card.id; renderWishlist(); flyToList(photo, card.id); } else renderWishlist();
+  }
   setTimeout(() => $('#idea').classList.add('turn-out'), 260);
   setTimeout(() => {
     page.querySelectorAll('.cross, .stamp-text').forEach(e => e.remove());
-    index++; busy = false; renderIdea();
+    if (!res.error) index++;
+    busy = false; renderIdea();
   }, 620);
 }
 
 async function answer(option, btn) {
   if (busy) return;
   busy = true; btn.classList.add('chosen');
-  await fetch('/api/swipe', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: deck[index].id, action: 'answer', answer: option})});
-  setTimeout(() => { index++; busy = false; renderIdea(); }, 650);
+  const card = deck[index];
+  const res = await post('/api/swipe', {id: card.id, action: 'answer', answer: option});
+  if (!res.error) undoStack.push({kind: 'swipe', id: card.id, index, title: 'Quick question', action: 'answer'});
+  setTimeout(() => { if (!res.error) index++; busy = false; renderIdea(); }, 650);
+}
+
+async function undo() {
+  if (busy || !undoStack.length) return;
+  busy = true;
+  const last = undoStack[undoStack.length - 1];
+  const res = await post('/api/undo', {id: last.id});
+  busy = false;
+  if (res.error) { undoStack.pop(); refreshUndo(); return; }
+  undoStack.pop();
+  summary = res;
+  if (lastAdded === last.id) lastAdded = null;
+  if (last.kind === 'remove') {
+    lastAdded = last.id; renderWishlist();
+    const i = pageOf(last.id); if (i >= 0 && i !== wishPage) { wishPage = i; renderWishlist(); }
+    refreshUndo();
+  } else {
+    renderWishlist();
+    index = last.index; renderIdea(true);
+  }
 }
 
 async function finish() {
-  const s = await fetch('/api/done', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'}).then(r => r.json());
-  summary = s; lastAdded = null; renderWishlist(); renderProgress();
+  finished = true;
+  const s = await post('/api/done', {});
+  summary = s; lastAdded = null; renderWishlist(); renderTally();
   $('#leftTitle').innerHTML = 'That\'s it for today' + underline('done');
   const top = Math.max(1, ...s.taste.map(([, p]) => p));
   const taste = s.taste.length ? s.taste.map(([tag, pct], i) => {
@@ -404,22 +592,42 @@ async function finish() {
       <path d="${wobblyRect(w + 4, 18, tag, 1.5)}" fill="none" stroke="var(--pencil)" stroke-width="1.4"/>
       <path d="${hatch}" stroke="var(--blue)" stroke-width="1.6" stroke-linecap="round" opacity=".75"/></svg><span class="pct">${pct}%</span></div>`;
   }).join('') : '<p>Swipe a few more days and your taste profile appears here.</p>';
-  $('#idea').innerHTML = `<div class="done turn-in">
+  const box = $('#idea');
+  box.classList.remove('turn-out');
+  box.innerHTML = `<div class="done turn-in">
     <h3>All done! &#127881;</h3>
     <p>${s.streak} ${s.streak === 1 ? 'day' : 'days'} in a row. New ideas after the next /scout.</p>
     <h3 style="font-size:2rem;margin:0;height:var(--line)">What I seem to like</h3>
     ${taste}
-    <p style="margin-top:var(--line)">You can close this tab now. Claude is updating your profile.</p></div>`;
+    <p style="margin-top:var(--line)">Tidy your list on the right if you like, then close the notebook so Claude can update your profile.</p>
+    <button class="btn close-btn">${svgBox(260, 52, 'close', 'var(--pencil)')}<span class="label">Close the notebook</span></button></div>
+    <div></div>${undoRow()}`;
+  box.querySelector('.close-btn').onclick = closeNotebook;
+  bindUndo(box);
 }
+function closeNotebook() {
+  navigator.sendBeacon('/api/close', '{}');
+  $('#idea').innerHTML = `<div class="done turn-in"><h3>See you tomorrow!</h3><p>You can close this tab now. Claude is updating your profile.</p></div>`;
+  finished = false;
+}
+// closing the tab after the last card ends the game right away
+addEventListener('pagehide', () => { if (finished) navigator.sendBeacon('/api/close', '{}'); });
 
 document.addEventListener('keydown', e => {
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
+  if (mod || e.altKey) return;
   if (e.key === 'ArrowRight') act('like');
-  if (e.key === 'ArrowLeft') act('dismiss');
-  if (e.key === 'ArrowDown') { e.preventDefault(); act('later'); }
-  if (e.key === 'ArrowUp') { e.preventDefault(); act('owned'); }
+  else if (e.key === 'ArrowLeft') act('dismiss');
+  else if (e.key === 'ArrowDown') { e.preventDefault(); act('later'); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); act('owned'); }
+  else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
+  else if (e.key === 'PageDown' || e.key === ']') { e.preventDefault(); turnWishPage(1); }
+  else if (e.key === 'PageUp' || e.key === '[') { e.preventDefault(); turnWishPage(-1); }
 });
+let resizeTimer;
+addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => renderWishlist(), 150); });
 
-$('#today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 fetch('/api/deck').then(r => r.json()).then(d => {
   deck = d.deck; summary = d;
   renderWishlist(); renderIdea();

@@ -479,6 +479,7 @@ def interleave(cards: list[dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- swipes
 
+UNDO_FIELDS = ("status", "swiped_at", "later_count", "answer")
 SWIPE_STATUS = {"like": "liked", "love": "loved", "owned": "owned", "later": "later", "dismiss": "dismissed", "removed": "removed"}
 
 
@@ -488,6 +489,8 @@ def record_swipe(p: Paths, card_id: str, action: str, answer: str | None = None,
     card = read_json(card_path, None)
     if card is None:
         raise ValueError(f"no card {card_id}")
+    # remember what the card looked like, so the last swipe can be undone
+    card["undo"] = (card.get("undo") or [])[-4:] + [{k: card.get(k) for k in UNDO_FIELDS}]
     if card.get("type") == "question":
         if action != "answer" or not answer:
             raise ValueError("a question card needs action 'answer' with an answer")
@@ -511,6 +514,38 @@ def record_swipe(p: Paths, card_id: str, action: str, answer: str | None = None,
     p.swipes.parent.mkdir(parents=True, exist_ok=True)
     with p.swipes.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    if card.get("type") == "gift":
+        write_wishlist(p)
+    return card
+
+
+def undo_swipe(p: Paths, card_id: str) -> dict:
+    """Take back the latest swipe on a card: restore the card and drop that swipe from swipes.jsonl."""
+    card_path = p.feed / f"{card_id}.json"
+    card = read_json(card_path, None)
+    if card is None:
+        raise ValueError(f"no card {card_id}")
+    stack = card.get("undo") or []
+    if not stack:
+        raise ValueError("nothing to undo for this card")
+    snap = stack.pop()
+    if stack:
+        card["undo"] = stack
+    else:
+        card.pop("undo", None)
+    for k, v in snap.items():
+        if v is None:
+            card.pop(k, None)
+        else:
+            card[k] = v
+    save_card(p, card)
+    if p.swipes.exists():
+        lines = p.swipes.read_text(encoding="utf-8").splitlines()
+        for i in range(len(lines) - 1, -1, -1):
+            if lines[i].strip() and json.loads(lines[i]).get("card") == card_id:
+                del lines[i]
+                break
+        p.swipes.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
     if card.get("type") == "gift":
         write_wishlist(p)
     return card
