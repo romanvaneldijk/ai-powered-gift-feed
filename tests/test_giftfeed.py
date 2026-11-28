@@ -179,6 +179,28 @@ class SwipeTests(Base):
         self.assertEqual(stats["likes"], [("board-games", 0.7)])
         self.assertEqual(stats["already_owned"], ["Gift 1"])
 
+    def test_undo_restores_card_and_drops_the_swipe(self):
+        c = gf.add_card(self.p, card(1, 10), SETTINGS)
+        gf.record_swipe(self.p, c["id"], "like")
+        gf.record_swipe(self.p, c["id"], "removed")
+        self.assertEqual(sum(gf.wishlist_counts(gf.load_cards(self.p)).values()), 0)
+        back = gf.undo_swipe(self.p, c["id"])
+        self.assertEqual(back["status"], "liked")
+        self.assertEqual([s["action"] for s in gf.load_swipes(self.p)], ["like"])
+        self.assertIn(c["title"], self.p.wishlist.read_text())
+        gf.undo_swipe(self.p, c["id"])
+        self.assertEqual(gf.load_cards(self.p)[0]["status"], "new")
+        self.assertNotIn("swiped_at", gf.load_cards(self.p)[0])
+        self.assertEqual(gf.load_swipes(self.p), [])
+        with self.assertRaises(ValueError):
+            gf.undo_swipe(self.p, c["id"])
+
+    def test_undo_maybe_later_resets_the_count(self):
+        c = gf.add_card(self.p, card(1, 10), SETTINGS)
+        gf.record_swipe(self.p, c["id"], "later")
+        gf.undo_swipe(self.p, c["id"])
+        self.assertNotIn("later_count", gf.load_cards(self.p)[0])
+
     def test_question_answer(self):
         q = gf.add_card(self.p, {"type": "question", "question": "Tea?", "options": ["Yes", "No"]}, SETTINGS)
         gf.record_swipe(self.p, q["id"], "answer", "Yes")

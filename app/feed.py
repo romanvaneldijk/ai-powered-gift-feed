@@ -3,7 +3,8 @@
     python3 app/feed.py          # today's deck from me/
     python3 app/feed.py --demo   # try it with example cards, nothing is saved to me/
 
-The server stops by itself when you finish the deck, or after 30 idle minutes.
+The server stops when you close the notebook (or its tab) after the last card, a few quiet minutes
+after the last card, or after 30 idle minutes.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import giftfeed as gf  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 IDLE_SECONDS = 30 * 60
+DONE_IDLE_SECONDS = 3 * 60  # after the last card, stop once the page has been quiet this long
 
 
 class FeedServer(ThreadingHTTPServer):
@@ -36,7 +38,8 @@ class FeedServer(ThreadingHTTPServer):
         self.settings = gf.load_settings(paths)
         self.deck = gf.build_deck(self.settings, gf.load_cards(paths))
         self.last_seen = time.monotonic()
-        self.finished = False
+        self.finished = False  # the user closed the notebook
+        self.done = False      # the deck is finished; the page may still tidy the wishlist
         self.lock = threading.Lock()
 
 
@@ -82,12 +85,39 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 return self._json({"error": str(e)}, 400)
             return self._json({"ok": True} | self._summary())
+        if self.path == "/api/undo":
+            if body.get("id") not in self._known_ids():
+                return self._json({"error": "unknown card"}, 400)
+            try:
+                with self.server.lock:
+                    card = gf.undo_swipe(self.server.paths, body["id"])
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            return self._json({"ok": True, "status": card["status"]} | self._summary())
+        if self.path == "/api/remove":
+            cards = {c["id"]: c for c in gf.load_cards(self.server.paths)}
+            card = cards.get(body.get("id"))
+            if not card or card.get("status") not in ("liked", "loved"):
+                return self._json({"error": "that gift is not on your wishlist"}, 400)
+            with self.server.lock:
+                gf.record_swipe(self.server.paths, card["id"], "removed")
+            return self._json({"ok": True} | self._summary())
         if self.path == "/api/done":
             with self.server.lock:
                 state = gf.update_streak(self.server.paths)
-            self.server.finished = True
+            # keep serving a little while, so the wishlist can still be paged and tidied
+            self.server.done = True
             return self._json({"ok": True, "streak": state.get("streak", 1)} | self._summary())
+        if self.path == "/api/close":
+            self.server.finished = True
+            return self._json({"ok": True})
         self._json({"error": "not found"}, 404)
+
+    def _known_ids(self) -> set[str]:
+        """Cards this page may undo: today's deck plus anything on (or just removed from) the wishlist."""
+        ids = {c["id"] for c in self.server.deck}
+        ids |= {c["id"] for c in gf.load_cards(self.server.paths) if c.get("status") in ("liked", "loved", "removed")}
+        return ids
 
     def _summary(self) -> dict:
         p = self.server.paths
@@ -140,14 +170,17 @@ def main(argv: list[str] | None = None) -> None:
         return
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     print(f"Today's deck: {len(gifts)} gift{'' if len(gifts) == 1 else 's'}. Swipe at {url}")
-    print("The page closes the game by itself when you're done (or press Ctrl+C).")
+    print("Close the notebook on the last page to finish (or press Ctrl+C).")
     if not args.no_browser:
         threading.Timer(0.4, lambda: webbrowser.open(url)).start()
 
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        while not server.finished and time.monotonic() - server.last_seen < IDLE_SECONDS:
+        while not server.finished:
+            idle = time.monotonic() - server.last_seen
+            if idle > IDLE_SECONDS or (server.done and idle > DONE_IDLE_SECONDS):
+                break
             time.sleep(0.5)
         time.sleep(1.0)  # let the final response reach the browser
     except KeyboardInterrupt:

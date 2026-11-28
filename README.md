@@ -45,7 +45,7 @@ Repeat `/scout` and `/feed` each day. Want to try the notebook first? Run
 | `/scout` | Finds new gift ideas that fit your profile, checks each link and price, and adds them to your feed. |
 | `/scout add-site <url>` | Adds a shop or blog you like. `/scout` checks it first on every run. |
 | `/scout add-insta <url>` | Adds an Instagram gift guide post or account, or a creator's LTK page. Claude finds the products it mentions in a shop. |
-| `/feed` | Today's gift notebook in your browser (→ put it on the list, ↓ kinda, maybe later, ← don't like it, ↑ already own it), then `/learn`. |
+| `/feed` | Today's gift notebook in your browser (→ put it on the list, ↓ maybe later, ← don't like it, ↑ already own it, Backspace undo; page through and tidy your whole wishlist on the right), then `/learn`. |
 | `/learn` | Updates your likes, dislikes and "curious about" from your latest swipes. Runs after `/feed` automatically. |
 | `/wishlist` | Shows your list by tier. Use `import` to bring in a wishlist you already have, `remove <id>` to drop an item, `check` to find dead links, and `export` to make a page you can share with family. |
 

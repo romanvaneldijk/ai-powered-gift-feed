@@ -14,7 +14,7 @@ import giftfeed as gf  # noqa: E402
 import scout  # noqa: E402
 import shops  # noqa: E402
 
-SETTINGS = gf.build_settings(5, 25, 80, 200, big=1, medium=3, small=6, deck_size=10)
+SETTINGS = gf.build_settings(5, 25, 80, 200, deck_size=10)
 
 SHOPIFY = json.dumps({"resources": {"results": {"products": [
     {"title": "Moerheim blue keel", "url": "/products/moerheim-blue-keel?_pos=1&_sid=abc&_ss=r",
