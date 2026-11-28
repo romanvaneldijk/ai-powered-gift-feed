@@ -14,3 +14,7 @@
 
 ## LTK and other creator shops
 - https://www.shopltk.com/explore/WhatToWearFor_/
+
+## Skip shops
+<!-- /scout also searches a built-in list of Dutch and EU shops (`python3 app/cli.py shops`).
+     List any you never want here, one per line, for example: - https://www.coolblue.nl/ -->

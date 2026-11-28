@@ -12,7 +12,7 @@ SETTINGS = gf.build_settings(5, 25, 80, 200, deck_size=10)
 
 
 def card(i, price, kind="fit", tags=("cooking",)):
-    return {"title": f"Gift {i}", "shop": "Shop", "url": f"https://shop.example/p/{i}",
+    return {"title": f"Gift {i}", "shop": "Shop", "url": f"https://shop{i % 5}.example/p/{i}",
             "price": price, "tags": list(tags), "kind": kind, "reason": "r"}
 
 
@@ -44,7 +44,7 @@ class CardTests(Base):
         c = gf.add_card(self.p, card(1, 30), SETTINGS)
         self.assertEqual(c["tier"], "medium")
         with self.assertRaises(ValueError):
-            gf.add_card(self.p, card(1, 30) | {"url": "https://shop.example/p/1?utm=x"}, SETTINGS)
+            gf.add_card(self.p, card(1, 30) | {"url": "https://shop1.example/p/1?utm=x"}, SETTINGS)
 
     def test_out_of_range_and_missing_fields(self):
         with self.assertRaises(ValueError):
@@ -130,6 +130,26 @@ class DeckTests(Base):
             gf.add_card(self.p, card(i, 10), SETTINGS)
         deck = gf.build_deck(SETTINGS, gf.load_cards(self.p))
         self.assertEqual(len(deck), 10)
+
+    def test_one_shop_never_fills_the_deck(self):
+        for i in range(10):
+            gf.add_card(self.p, card(i, 10) | {"url": f"https://big-shop.example/p/{i}"}, SETTINGS)
+        for i in range(10, 20):
+            gf.add_card(self.p, card(i, 10) | {"url": f"https://shop-{i}.example/p/{i}"}, SETTINGS)
+        deck = gf.build_deck(SETTINGS, gf.load_cards(self.p))
+        self.assertEqual(len(deck), 10)
+        self.assertEqual(sum(1 for c in deck if "big-shop" in c["url"]), gf.max_per_shop(SETTINGS))
+
+    def test_one_shop_only_still_gives_a_full_deck(self):
+        for i in range(12):
+            gf.add_card(self.p, card(i, 10) | {"url": f"https://only.example/p/{i}"}, SETTINGS)
+        self.assertEqual(len(gf.build_deck(SETTINGS, gf.load_cards(self.p))), 10)
+
+    def test_max_per_shop(self):
+        self.assertEqual(gf.max_per_shop(SETTINGS), 2)
+        self.assertEqual(gf.max_per_shop(SETTINGS, 15), 3)
+        self.assertEqual(gf.max_per_shop(SETTINGS | {"max_per_shop": 4}), 4)
+        self.assertEqual(gf.shop_key({"url": "https://www.Bol.com/nl/p/1", "shop": "bol"}), "bol.com")
 
     def test_question_card_is_added_once(self):
         self.fill()

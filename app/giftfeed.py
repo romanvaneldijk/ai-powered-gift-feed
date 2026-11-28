@@ -14,6 +14,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 TIERS = ("big", "medium", "small")
@@ -62,6 +63,10 @@ class Paths:
     @property
     def pool(self) -> Path:
         return self.me / "pool.json"
+
+    @property
+    def shop_cache(self) -> Path:
+        return self.me / "shops.json"
 
 
 def paths(me: str | Path | None = None) -> Paths:
@@ -430,18 +435,33 @@ def build_deck(settings: dict, cards: list[dict], deck_size: int | None = None) 
     explore_n = round(deck_size * float(settings.get("explore_share", 0.2)))
     wildcard_n = round(deck_size * float(settings.get("wildcard_share", 0.1)))
 
+    cap = max_per_shop(settings, deck_size)
+    per_shop: Counter = Counter()
+
+    def room(c: dict) -> bool:
+        return per_shop[shop_key(c)] < cap
+
     def take(pool: list[dict], n: int) -> list[dict]:
-        # Honour the explore and wildcard shares inside each tier where possible.
+        # Honour the explore and wildcard shares inside each tier where possible,
+        # and the per-shop cap, so one shop never fills the deck.
         picked: list[dict] = []
+
+        def pick(c: dict) -> None:
+            picked.append(c)
+            per_shop[shop_key(c)] += 1
+
         for kind, share in (("wildcard", wildcard_n), ("explore", explore_n)):
             want = round(n * share / deck_size) if deck_size else 0
-            for c in [c for c in pool if c["kind"] == kind][:want]:
-                picked.append(c)
+            for c in [c for c in pool if c["kind"] == kind]:
+                if sum(1 for x in picked if x["kind"] == kind) >= want:
+                    break
+                if room(c):
+                    pick(c)
         for c in pool:
             if len(picked) >= n:
                 break
-            if c not in picked:
-                picked.append(c)
+            if c not in picked and room(c):
+                pick(c)
         return picked[:n]
 
     deck: list[dict] = []
@@ -449,14 +469,36 @@ def build_deck(settings: dict, cards: list[dict], deck_size: int | None = None) 
         deck += take(by_tier[t], quota[t])
     # Not enough cards in some tier: fill from the other tiers rather than show a short deck,
     # cheapest tier first so a shortfall never turns into a deck of expensive gifts.
-    if len(deck) < deck_size:
-        rest = [c for t in reversed(TIERS) for c in by_tier[t] if c not in deck]
-        deck += rest[: deck_size - len(deck)]
+    # Shops under the cap go first; only when that is not enough may a shop pass its cap.
+    rest = [c for t in reversed(TIERS) for c in by_tier[t] if c not in deck]
+    for allow_over_cap in (False, True):
+        for c in rest:
+            if len(deck) >= deck_size:
+                break
+            if c not in deck and (allow_over_cap or room(c)):
+                deck.append(c)
+                per_shop[shop_key(c)] += 1
     # Interleave tiers so the deck is not all big gifts first.
     deck = interleave(deck)
     if questions:
         deck.insert(min(len(deck), deck_size // 2), questions[0])
     return deck
+
+
+def shop_key(card: dict) -> str:
+    """The shop a card comes from: its web address without www., else its shop name."""
+    host = (urlsplit(card.get("url") or "").hostname or "").lower().removeprefix("www.")
+    return host or str(card.get("shop") or "").strip().lower()
+
+
+def max_per_shop(settings: dict, deck_size: int | None = None) -> int:
+    """At most this many cards from one shop in a deck: a fifth of the deck, at least 2.
+
+    `max_per_shop` in settings.json overrides it."""
+    if settings.get("max_per_shop"):
+        return max(1, int(settings["max_per_shop"]))
+    deck_size = deck_size or int(settings["deck_size"])
+    return max(2, -(-deck_size // 5))
 
 
 def comes_back_today(card: dict, today: date | None = None) -> bool:
