@@ -282,3 +282,185 @@ def search_many(jobs: list[tuple[str, dict, str]], fetcher: scout.Fetcher | None
 def load_recipes(sources: Path) -> dict[str, dict]:
     text = sources.read_text(encoding="utf-8") if sources.exists() else ""
     return recipes_from_sources(text)
+
+
+# ---------------------------------------------------------------- more shops: the discovery list
+#
+# Favourite shops alone make a samey feed. These Dutch and EU shops are extra places /scout can
+# search, grouped by theme. Nobody here has a hand-written recipe: the first time /scout uses a
+# shop, `probe_shop` finds out how to search it (Shopify's suggest.json, or an ordinary search
+# page), politely and within robots.txt, and remembers the answer in me/shops.json for a month.
+# A shop that blocks scripts, needs JavaScript or forbids its search page gets a web search instead.
+# Users switch shops off under "## Skip shops" in me/sources.md.
+
+DISCOVERY: list[dict] = [
+    # Home, living and design
+    {"site": "https://www.klevering.nl/", "name": "&Klevering", "themes": ["home", "design", "kitchen", "fun"]},
+    {"site": "https://www.flinders.nl/", "name": "Flinders", "themes": ["home", "design"]},
+    {"site": "https://www.nordicnest.nl/", "name": "Nordic Nest", "themes": ["home", "design", "kitchen"]},
+    {"site": "https://www.connox.nl/", "name": "Connox", "themes": ["home", "design"]},
+    {"site": "https://www.hutspot.com/", "name": "Hutspot", "themes": ["home", "fashion", "design", "fun"]},
+    {"site": "https://www.thegiftlabel.com/", "name": "The Gift Label", "themes": ["fun", "home", "stationery"]},
+    {"site": "https://www.xenos.nl/", "name": "Xenos", "themes": ["home", "kitchen", "fun"]},
+    {"site": "https://flyingtiger.com/nl-nl", "name": "Flying Tiger", "themes": ["fun", "home", "creative"]},
+    # Kitchen, coffee, tea and food
+    {"site": "https://www.kookpunt.nl/", "name": "Kookpunt", "themes": ["kitchen", "cooking"]},
+    {"site": "https://www.simonlevelt.nl/", "name": "Simon Lévelt", "themes": ["coffee", "tea", "food"]},
+    {"site": "https://www.bocca.nl/", "name": "Bocca", "themes": ["coffee"]},
+    {"site": "https://www.lotsixtyonecoffee.com/", "name": "Lot Sixty One", "themes": ["coffee"]},
+    {"site": "https://tonyschocolonely.com/nl/nl", "name": "Tony's Chocolonely", "themes": ["food", "fun"]},
+    {"site": "https://www.beerwulf.com/nl-nl", "name": "Beerwulf", "themes": ["drinks", "food"]},
+    # Books, games and music
+    {"site": "https://www.bruna.nl/", "name": "Bruna", "themes": ["books", "stationery"]},
+    {"site": "https://www.athenaeum.nl/", "name": "Athenaeum", "themes": ["books"]},
+    {"site": "https://www.spellenrijk.nl/", "name": "Spellenrijk", "themes": ["games"]},
+    {"site": "https://www.999games.nl/", "name": "999 Games", "themes": ["games"]},
+    {"site": "https://www.platenzaak.nl/", "name": "Platenzaak", "themes": ["music"]},
+    # Stationery and creative
+    {"site": "https://www.studiostationery.com/", "name": "Studio Stationery", "themes": ["stationery", "design"]},
+    {"site": "https://www.pipoos.nl/", "name": "Pipoos", "themes": ["creative"]},
+    # Fashion and accessories
+    {"site": "https://www.rains.com/", "name": "Rains", "themes": ["fashion", "outdoor"]},
+    {"site": "https://www.kingsofindigo.com/", "name": "Kings of Indigo", "themes": ["fashion"]},
+    {"site": "https://www.omoda.nl/", "name": "Omoda", "themes": ["fashion", "shoes"]},
+    # Beauty and care
+    {"site": "https://www.marie-stella-maris.com/", "name": "Marie-Stella-Maris", "themes": ["beauty", "home"]},
+    {"site": "https://www.douglas.nl/", "name": "Douglas", "themes": ["beauty"]},
+    # Plants and flowers
+    {"site": "https://www.bloomon.nl/", "name": "Bloomon", "themes": ["plants"]},
+    # Outdoor, sport and tech
+    {"site": "https://www.bever.nl/", "name": "Bever", "themes": ["outdoor", "sport"]},
+    {"site": "https://www.decathlon.nl/", "name": "Decathlon", "themes": ["sport", "outdoor"]},
+    {"site": "https://www.coolblue.nl/", "name": "Coolblue", "themes": ["tech"]},
+    {"site": "https://www.kamera-express.nl/", "name": "Kamera Express", "themes": ["tech", "photo"]},
+]
+
+THEMES = sorted({t for s in DISCOVERY for t in s["themes"]})
+
+# Search addresses most shops answer, tried in this order. The Shopify one gives clean JSON.
+GUESSES = [
+    ("shopify", "/search/suggest.json?q={q}&resources[type]=product&resources[limit]=10" + SHOPIFY_OPTIONS),
+    ("html", "/search?q={q}"),
+    ("html", "/zoeken?q={q}"),
+    ("html", "/search?query={q}"),
+    ("html", "/zoeken?query={q}"),
+]
+SHOPIFY_MARKERS = ("cdn.shopify.com", "/cdn/shop/", "Shopify.theme", "shopify-section")
+PROBE_WORD = "cadeau"   # every gift shop has something for "cadeau"
+CACHE_DAYS = 30
+
+
+def _origin_of(url: str) -> str:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+def probe_shop(fetcher: scout.Fetcher, shop: dict, today: str) -> dict:
+    """Find out how to search a shop. Returns a recipe, or {"search": None, "note": why}.
+
+    At most one home page and five search pages per shop, all through the polite fetcher."""
+    host = host_of(shop["site"])
+    base = {"name": shop.get("name") or scout.shop_from_url(shop["site"]), "checked": today}
+    home = fetcher.get(shop["site"])
+    if home["error"] and "robots" in home["error"]:
+        return base | {"search": None, "note": "robots.txt asks scripts to stay away: use a web search"}
+    if home["error"] or home["status"] >= 500:
+        return base | {"search": None, "note": f"could not reach the shop ({home['error'] or home['status']}): use a web search"}
+    if scout.looks_blocked(home["status"], home["html"]):
+        return base | {"search": None, "note": "the shop blocks scripts: use a web search"}
+    origin = _origin_of(home["url"] or shop["site"])
+    # A shop with a country path (/nl-nl) keeps it for its search page.
+    prefix = urlsplit(shop["site"]).path.rstrip("/")
+    tried = []
+    for kind, path in GUESSES:
+        if kind == "shopify" and not any(m in (home["html"] or "") for m in SHOPIFY_MARKERS):
+            continue  # not a Shopify shop: save it a request
+        for start in ([prefix, ""] if prefix else [""]):
+            template = origin + start + path
+            res = search_shop(fetcher, host, {"name": base["name"], "kind": kind, "search": template}, PROBE_WORD, limit=10)
+            tried.append(f"{start + path.split('?')[0]}: {res['status']}")
+            if res["status"] == "blocked" and "robots" in (res.get("note") or ""):
+                continue
+            priced = [r for r in res["results"] if r.get("price") is not None]
+            if res["status"] == "ok" and len(priced) >= 2:
+                return base | {"kind": kind, "search": template}
+    return base | {"search": None,
+                   "note": "no search page a script can read (JavaScript, or forbidden): use a web search",
+                   "tried": tried[:6]}
+
+
+def load_cache(path: Path) -> dict[str, dict]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def save_cache(path: Path, cache: dict[str, dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cache, indent=2, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+    tmp.replace(path)
+
+
+def fresh(entry: dict | None, today: str) -> bool:
+    from datetime import date
+    try:
+        return bool(entry) and (date.fromisoformat(today) - date.fromisoformat(entry["checked"])).days < CACHE_DAYS
+    except (KeyError, ValueError):
+        return False
+
+
+def skipped_shops(text: str) -> set[str]:
+    """Hosts listed under "## Skip shops" in sources.md (a URL or a bare host per line)."""
+    out, section = set(), ""
+    for line in text.splitlines():
+        if line.startswith("#"):
+            section = line.lower()
+            continue
+        if "skip" in section:
+            m = re.match(r"\s*[-*]\s*(\S+)", line)
+            if m:
+                word = m.group(1)
+                out.add(host_of(word if "//" in word else "https://" + word))
+    return out
+
+
+def pick_discovery(themes: list[str] | None, n: int, exclude: set[str], cards_per_host: dict[str, int],
+                   cache: dict[str, dict], today: str, seed: str = "") -> list[dict]:
+    """Up to n discovery shops for this run, most varied first.
+
+    Shops matching the themes come first; among them the shops with the fewest cards so far, so
+    every run brings shops the feed has not leaned on yet. Shops known to have no readable search
+    (within the cache month) and skipped or favourite shops are left out. The seed (today's date)
+    breaks ties differently each day, so the same few shops do not win every time."""
+    import hashlib
+    wanted = {t.lower() for t in themes or []}
+    out = []
+    for shop in DISCOVERY:
+        host = host_of(shop["site"])
+        if host in exclude:
+            continue
+        entry = cache.get(host)
+        if fresh(entry, today) and not entry.get("search"):
+            continue
+        match = len(wanted & set(shop["themes"])) if wanted else 1
+        if wanted and not match:
+            continue
+        tie = hashlib.sha1((seed + host).encode()).hexdigest()
+        out.append((-match, cards_per_host.get(host, 0), tie, shop))
+    out.sort(key=lambda x: x[:3])
+    return [x[3] for x in out[:n]]
+
+
+def discovery_recipes(fetcher: scout.Fetcher, shops: list[dict], cache: dict[str, dict], today: str,
+                      workers: int = scout.WORKERS) -> dict[str, dict]:
+    """Recipes for the chosen discovery shops, probing (in parallel) the ones not known yet.
+
+    Updates the cache in place; returns host -> recipe (with search None when there is none)."""
+    todo = [s for s in shops if not fresh(cache.get(host_of(s["site"])), today)]
+    if todo:
+        with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+            for shop, recipe in zip(todo, pool.map(lambda s: probe_shop(fetcher, s, today), todo)):
+                cache[host_of(shop["site"])] = recipe | {"site": shop["site"]}
+    return {host_of(s["site"]): cache[host_of(s["site"])] for s in shops}

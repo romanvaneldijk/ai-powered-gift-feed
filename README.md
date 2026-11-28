@@ -102,6 +102,16 @@ heavy part, so `/scout` keeps them small and fast:
   read. Add your own with a `search:` URL in `me/sources.md`. Shops whose robots.txt asks scripts
   not to read search pages (bol.com, Dille & Kamille) get a normal web search instead, and a shop's
   `Crawl-delay` is honoured.
+- **More shops than your favourites.** So the feed doesn't lean on the same few sites, every
+  search also tries about six shops from a built-in list of 31 Dutch and EU shops (design, kitchen,
+  coffee, books, games, stationery, fashion, beauty, outdoor, tech and more; see
+  `python3 app/cli.py shops`). It picks shops that fit the themes of your profile and that your feed
+  has used least so far. The first time it meets a shop, it works out by itself how to search it
+  (Shopify's JSON search, or the shop's results page) within robots.txt, and remembers that for a
+  month in `me/shops.json`. Shops that need JavaScript or block scripts get a web search instead.
+  Don't want a shop? List it under `## Skip shops` in `me/sources.md`.
+- **No shop takes over your deck.** A deck holds at most a fifth of its cards from one shop
+  (3 of 15), unless there is nothing else to show. Set `max_per_shop` in `me/settings.json` to change it.
 - **Batched searches.** All searches of a round go out at once, with at most two rounds per run.
 - **Nothing is read twice.** Checked products that did not make today's deck wait in `me/pool.json`
   for the next run, and shop search pages that work are remembered in `me/sources.md`.
@@ -125,7 +135,8 @@ Check your own numbers with `/usage` in Claude Code.
 ## For developers
 
 - `app/giftfeed.py`: core logic (tiers, cards, deck, swipes, stats). Python standard library only.
-- `app/shops.py`: shop search recipes for `cli.py search` (Shopify JSON search, results-page reader).
+- `app/shops.py`: shop search recipes for `cli.py search` (Shopify JSON search, results-page reader), and the
+  list of extra Dutch and EU shops /scout discovers and learns to search.
 - `app/cli.py`: helper commands the slash commands call (`python3 app/cli.py -h`).
 - `app/scout.py`: the fast page reader behind `cli.py check` and `cli.py links`.
 - `app/feed.py` and `app/static/index.html`: the local gift notebook page.

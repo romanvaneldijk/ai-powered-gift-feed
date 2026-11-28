@@ -14,7 +14,7 @@ import giftfeed as gf  # noqa: E402
 import scout  # noqa: E402
 import shops  # noqa: E402
 
-SETTINGS = gf.build_settings(5, 25, 80, 200, big=1, medium=3, small=6, deck_size=10)
+SETTINGS = gf.build_settings(5, 25, 80, 200, deck_size=10)
 
 SHOPIFY = json.dumps({"resources": {"results": {"products": [
     {"title": "Moerheim blue keel", "url": "/products/moerheim-blue-keel?_pos=1&_sid=abc&_ss=r",
@@ -181,7 +181,7 @@ class LiveTests(unittest.TestCase):
     def test_cli_search_and_check(self):
         self.p.sources.write_text(f"## Favourite websites\n- {self.base}/ (search: {self.base}/search?q={{q}})\n",
                                   encoding="utf-8")
-        lines = self.run_cli("search", "koffie", "--check", "--check-max", "1", "--delay", "0")
+        lines = self.run_cli("search", "koffie", "--check", "--check-max", "1", "--delay", "0", "--discover", "0")
         first = json.loads(lines[0])
         self.assertEqual(first["status"], "ok")
         # Only the grinder holds the word "koffie": the dripper and moka pot are left out.
@@ -193,8 +193,24 @@ class LiveTests(unittest.TestCase):
         card = gf.add_card(self.p, {"url": checked[0]["url"], "tags": ["coffee"], "reason": "r", "kind": "fit"}, SETTINGS)
         self.assertEqual(card["price"], 54.95)
         # Once it is a card, the next search leaves it out.
-        again = json.loads(self.run_cli("search", "koffie", "--delay", "0")[0])
+        again = json.loads(self.run_cli("search", "koffie", "--delay", "0", "--discover", "0")[0])
         self.assertNotIn(checked[0]["url"], [r["url"] for r in again["results"]])
+
+    def test_cli_search_adds_discovery_shops(self):
+        old = shops.DISCOVERY
+        shops.DISCOVERY = [{"site": self.base + "/", "name": "Local shop", "themes": ["kitchen"]}]
+        PAGES["/"] = (200, "<html>home</html>")
+        PAGES["/search?q=cadeau"] = PAGES["/search?q=koffie"]
+        try:
+            lines = self.run_cli("search", "koffie", "--delay", "0", "--theme", "kitchen")
+        finally:
+            shops.DISCOVERY = old
+        row = json.loads(lines[0])
+        self.assertTrue(row["discovered"])
+        self.assertEqual(row["status"], "ok")
+        cache = shops.load_cache(self.p.shop_cache)
+        self.assertEqual(cache["127.0.0.1"]["search"], self.base + "/search?q={q}")
+        self.assertIn("in 1 shops", lines[-1])
 
     def test_creator_page_link_through_redirect_becomes_card(self):
         """For creator pages whose redirects robots.txt allows (LTK's on.ltk.com does not)."""
@@ -209,6 +225,88 @@ class LiveTests(unittest.TestCase):
         card = gf.add_card(self.p, {"url": rows[0]["final_url"], "tags": ["coffee"], "reason": "r", "kind": "fit",
                                     "source": self.base + "/ltk"}, SETTINGS)
         self.assertEqual((card["url"], card["price"]), (shop, 54.95))
+
+
+class FakeWeb(scout.Fetcher):
+    """A fetcher that reads pages from a dict instead of the internet."""
+
+    def __init__(self, pages: dict[str, tuple[int, str]]):
+        super().__init__(delay=0)
+        self.pages, self.asked = pages, []
+
+    def _raw_get(self, url):
+        self.asked.append(url)
+        for key, (code, body) in self.pages.items():
+            if url == key or (key.endswith("*") and url.startswith(key[:-1])):
+                return code, url, body
+        return 404, url, "missing"
+
+
+SUGGEST = json.dumps({"resources": {"results": {"products": [
+    {"title": "Cadeaubon", "url": "/products/cadeaubon", "price": "25.00", "available": True},
+    {"title": "Linnen schort", "url": "/products/linnen-schort", "price": "39.00", "available": True},
+]}}})
+
+
+class DiscoveryTests(unittest.TestCase):
+    TODAY = "2026-11-28"
+
+    def test_probe_finds_shopify_search(self):
+        web = FakeWeb({"https://shopify.example/robots.txt": (200, "User-agent: *\nAllow: /\n"),
+                       "https://shopify.example/": (200, '<script src="https://cdn.shopify.com/s/x.js"></script>'),
+                       "https://shopify.example/search/suggest.json*": (200, SUGGEST)})
+        r = shops.probe_shop(web, {"site": "https://shopify.example/", "name": "Shopify shop"}, self.TODAY)
+        self.assertEqual(r["kind"], "shopify")
+        self.assertTrue(r["search"].startswith("https://shopify.example/search/suggest.json?q={q}"))
+        self.assertEqual(r["checked"], self.TODAY)
+
+    def test_probe_finds_html_search_and_skips_shopify_guess(self):
+        web = FakeWeb({"https://plain.example/robots.txt": (200, "User-agent: *\nDisallow: /search\n"),
+                       "https://plain.example/": (200, "<html>a plain shop</html>"),
+                       "https://plain.example/zoeken?q=cadeau": (200, TILES)})
+        r = shops.probe_shop(web, {"site": "https://plain.example/", "name": "Plain"}, self.TODAY)
+        self.assertEqual((r["kind"], r["search"]), ("html", "https://plain.example/zoeken?q={q}"))
+        self.assertFalse(any("suggest.json" in u or "/search?" in u for u in web.asked))  # robots and no Shopify
+
+    def test_probe_gives_up_politely(self):
+        web = FakeWeb({"https://shut.example/robots.txt": (200, "User-agent: *\nDisallow: /\n")})
+        r = shops.probe_shop(web, {"site": "https://shut.example/", "name": "Shut"}, self.TODAY)
+        self.assertIsNone(r["search"])
+        self.assertIn("robots", r["note"])
+        self.assertEqual(web.asked, ["https://shut.example/robots.txt"])
+        js = FakeWeb({"https://js.example/": (200, "<div id=app></div>")})
+        r = shops.probe_shop(js, {"site": "https://js.example/", "name": "JS"}, self.TODAY)
+        self.assertIsNone(r["search"])
+        self.assertIn("web search", r["note"])
+
+    def test_pick_discovery_prefers_theme_then_fewest_cards(self):
+        old = shops.DISCOVERY
+        shops.DISCOVERY = [{"site": f"https://s{i}.example/", "name": f"S{i}", "themes": t}
+                           for i, t in enumerate([["books"], ["books", "games"], ["games"], ["kitchen"], ["books"]])]
+        try:
+            hosts = lambda picked: [shops.host_of(s["site"]) for s in picked]
+            cache = {"s4.example": {"search": None, "checked": self.TODAY}}  # no readable search: left out
+            got = shops.pick_discovery(["books", "games"], 3, {"s2.example"}, {"s1.example": 5}, cache, self.TODAY)
+            self.assertEqual(hosts(got), ["s1.example", "s0.example"])  # two themes beat one; s2 excluded
+            got = shops.pick_discovery(["books"], 2, set(), {"s1.example": 5}, cache, self.TODAY)
+            self.assertEqual(hosts(got), ["s0.example", "s1.example"])  # fewer cards first
+            self.assertEqual(len(shops.pick_discovery(None, 9, set(), {}, cache, self.TODAY)), 4)
+            stale = {"s4.example": {"search": None, "checked": "2026-09-01"}}  # a month on: try again
+            self.assertEqual(len(shops.pick_discovery(None, 9, set(), {}, stale, self.TODAY)), 5)
+        finally:
+            shops.DISCOVERY = old
+
+    def test_skipped_shops(self):
+        text = SOURCES + "\n## Skip shops\n- https://www.coolblue.nl/\n- douglas.nl (too pricey)\n"
+        self.assertEqual(shops.skipped_shops(text), {"coolblue.nl", "douglas.nl"})
+        self.assertNotIn("coolblue.nl", shops.recipes_from_sources(text))
+
+    def test_discovery_list_is_sane(self):
+        hosts = [shops.host_of(s["site"]) for s in shops.DISCOVERY]
+        self.assertEqual(len(hosts), len(set(hosts)))
+        self.assertGreaterEqual(len(hosts), 25)
+        self.assertTrue(all(s["themes"] and s["site"].startswith("https://") for s in shops.DISCOVERY))
+        self.assertFalse(set(hosts) & set(shops.RECIPES))  # the example favourites are not repeated
 
 
 class CrawlDelayTests(unittest.TestCase):

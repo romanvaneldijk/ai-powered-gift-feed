@@ -90,6 +90,13 @@ def cmd_status(args, p: gf.Paths) -> None:
         "checked_products_waiting": dict(sorted(
             Counter(e["tier"] for e in gf.pool_candidates(p, settings)).items())),
     }
+    # Which shops the waiting cards come from, so /scout can look elsewhere for variety.
+    waiting = Counter(gf.shop_key(c) for c in cards
+                      if c["status"] == "new" and c.get("type") == "gift" and c["id"] not in taken)
+    cap = gf.max_per_shop(settings)
+    out["max_per_shop_in_deck"] = cap
+    out["unseen_cards_per_shop"] = dict(waiting.most_common())
+    out["shops_with_enough_cards"] = sorted(h for h, n in waiting.items() if n >= cap)
     if args.urls:
         out["known_urls"] = sorted(c["url"] for c in cards if c.get("url"))
     print(json.dumps(out, indent=2))
@@ -182,13 +189,28 @@ def cmd_search(args, p: gf.Paths) -> None:
     wanted = [shops.host_of(s if "//" in s else "https://" + s) for s in args.shop] if args.shop else None
     if wanted:
         recipes = {h: recipes.get(h) or dict(shops.RECIPES.get(h, {})) for h in wanted}
+    cards = gf.load_cards(p)
+    started = time.monotonic()
+    fetcher = scout.Fetcher(delay=args.delay)
+    # More shops than the favourites, so the feed does not lean on the same few.
+    discovered: set[str] = set()
+    if args.discover and not wanted:
+        today = gf.date.today().isoformat()
+        cache = shops.load_cache(p.shop_cache)
+        sources_text = p.sources.read_text(encoding="utf-8") if p.sources.exists() else ""
+        exclude = set(recipes) | shops.skipped_shops(sources_text)
+        per_host = Counter(shops.host_of(c["url"]) for c in cards if c.get("type") == "gift" and c.get("url"))
+        picked = shops.pick_discovery(args.theme, args.discover, exclude, per_host, cache, today, seed=today)
+        found = shops.discovery_recipes(fetcher, picked, cache, today)
+        shops.save_cache(p.shop_cache, cache)
+        for host, r in found.items():
+            discovered.add(host)
+            recipes[host] = r
     no_recipe = sorted(h for h, r in recipes.items() if not r.get("search"))
     recipes = {h: r for h, r in recipes.items() if r.get("search")}
     if not recipes:
         raise SystemExit("no shop with a search recipe: add `(search: https://…{q})` after a site in me/sources.md")
-    known = {gf.normalise_url(c["url"]) for c in gf.load_cards(p) if c.get("url")}
-    started = time.monotonic()
-    fetcher = scout.Fetcher(delay=args.delay)
+    known = {gf.normalise_url(c["url"]) for c in cards if c.get("url")}
     jobs = [(h, r, q) for q in args.queries for h, r in recipes.items()]
     seen: set[str] = set()
     to_check: list[str] = []
@@ -210,10 +232,16 @@ def cmd_search(args, p: gf.Paths) -> None:
                 per_shop[res["host"]] += 1
                 to_check.append(r["url"])
         res["results"] = rows
+        if res["host"] in discovered:
+            res["discovered"] = True
         print(json.dumps(res, ensure_ascii=False))
     for h in no_recipe:
-        note = (shops.RECIPES.get(h) or {}).get("note") or "no search page known: use a web search"
-        print(json.dumps({"host": h, "status": "no-recipe", "note": note}))
+        note = ((shops.RECIPES.get(h) or {}).get("note") or (shops.load_cache(p.shop_cache).get(h) or {}).get("note")
+                or "no search page known: use a web search")
+        row = {"host": h, "status": "no-recipe", "note": note}
+        if h in discovered:
+            row["discovered"] = True
+        print(json.dumps(row, ensure_ascii=False))
     if to_check:
         print(f"# checking {len(to_check)} product pages")
         results = gf.save_checked(p, scout.check_many(to_check, fetcher), settings)
@@ -222,7 +250,42 @@ def cmd_search(args, p: gf.Paths) -> None:
             print(json.dumps({k: r[k] for k in keep if r.get(k) not in (None, "")}, ensure_ascii=False))
         ready = sum(1 for r in results if r["status"] == "ok" and r.get("tier") and r.get("in_stock"))
         print(f"# {ready} of {len(results)} checked pages ready to add by url")
-    print(f"# {len(jobs)} searches in {time.monotonic() - started:.0f}s, {len(seen)} new products found")
+    shops_with_finds = len({shops.host_of(u) for u in seen})
+    print(f"# {len(jobs)} searches in {time.monotonic() - started:.0f}s, {len(seen)} new products found"
+          f" in {shops_with_finds} shops")
+
+
+def cmd_shops(args, p: gf.Paths) -> None:
+    """The extra shops /scout can search, with what is known about searching each of them."""
+    today = gf.date.today().isoformat()
+    cache = shops.load_cache(p.shop_cache)
+    sources_text = p.sources.read_text(encoding="utf-8") if p.sources.exists() else ""
+    skipped = shops.skipped_shops(sources_text)
+    favourites = set(shops.recipes_from_sources(sources_text))
+    chosen = [s for s in shops.DISCOVERY
+              if not args.theme or set(t.lower() for t in args.theme) & set(s["themes"])]
+    if args.probe:
+        fetcher = scout.Fetcher(delay=args.delay)
+        for s in chosen:  # --probe asks again, even when the answer is still fresh
+            cache.pop(shops.host_of(s["site"]), None)
+        shops.discovery_recipes(fetcher, [s for s in chosen if shops.host_of(s["site"]) not in skipped], cache, today)
+        shops.save_cache(p.shop_cache, cache)
+    for s in chosen:
+        host = shops.host_of(s["site"])
+        entry = cache.get(host) or {}
+        if host in skipped:
+            state = "skipped"
+        elif host in favourites:
+            state = "favourite"
+        elif not entry:
+            state = "not-tried"
+        else:
+            state = entry.get("kind", "html") if entry.get("search") else "web-search"
+        row = {"shop": s["name"], "site": s["site"], "themes": s["themes"], "search": state}
+        if entry.get("note") and state == "web-search":
+            row["note"] = entry["note"]
+        print(json.dumps(row, ensure_ascii=False))
+    print(f"# themes: {', '.join(shops.THEMES)}")
 
 
 def cmd_pool(args, p: gf.Paths) -> None:
@@ -338,7 +401,16 @@ def main(argv: list[str] | None = None) -> None:
     se.add_argument("--limit", type=int, default=8, help="results per shop and search")
     se.add_argument("--check", action="store_true", help="also read the product pages found, like `check`")
     se.add_argument("--check-max", type=int, default=4, help="with --check: product pages per shop")
+    se.add_argument("--discover", type=int, default=6, metavar="N",
+                    help="also search N shops from the built-in list of Dutch and EU shops (0: favourites only)")
+    se.add_argument("--theme", action="append", choices=shops.THEMES, metavar="THEME",
+                    help="pick the extra shops by theme; repeat for more (see `shops`)")
     se.add_argument("--delay", type=float, default=scout.PER_HOST_DELAY)
+
+    sh = sub.add_parser("shops", help="the extra Dutch and EU shops /scout can search")
+    sh.add_argument("--theme", action="append", choices=shops.THEMES, metavar="THEME", help="only these themes")
+    sh.add_argument("--probe", action="store_true", help="find out (again) how to search each shop")
+    sh.add_argument("--delay", type=float, default=scout.PER_HOST_DELAY)
 
     sub.add_parser("pool", help="checked products from earlier runs that are not a card yet")
 
